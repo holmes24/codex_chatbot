@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Citizen Assistant · West Bengal</title>
+<style>
+:root{color-scheme:light;--blue:#153a4e;--teal:#096956;--line:#dce5e0;--muted:#536a65}*{box-sizing:border-box}
+body{margin:0;font:16px/1.55 "Segoe UI",Roboto,sans-serif;color:#203c36;background:#f2f5ef}main{max-width:860px;height:100dvh;margin:auto;display:grid;grid-template-rows:auto 1fr auto;background:#fcfcf8;border-inline:1px solid var(--line)}header{background:var(--blue);color:white;padding:16px clamp(16px,4vw,38px);display:flex;align-items:center;justify-content:space-between;gap:10px}header strong{font-size:1.12rem}header small{display:block;color:#c5d7da}.badge{font-size:.78rem;border:1px solid #72918f;padding:4px 10px;border-radius:20px;white-space:nowrap}
+#scroll{overflow:auto;padding:clamp(18px,4vw,38px)}h1{font:normal clamp(30px,5vw,46px)/1.12 Georgia,serif;margin:8px 0 10px;color:#173f35}#intro p{color:var(--muted);margin:0 0 20px}.choices{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin:14px 0 24px}button,input,select,textarea{font:inherit}button{cursor:pointer;border-radius:10px;border:1px solid var(--line);background:white;color:var(--blue);padding:9px 14px}.choices button{text-align:left;display:flex;justify-content:space-between;gap:8px}.choices button:after{content:"↗";color:var(--teal)}button:hover:enabled{border-color:#549685}button:disabled{opacity:.6;cursor:default}.primary{background:var(--teal);border-color:var(--teal);color:white;font-weight:600}#thread{display:flex;flex-direction:column;gap:14px}.bubble{align-self:flex-start;max-width:94%;padding:12px 16px;background:white;border:1px solid var(--line);border-radius:3px 16px 16px;overflow-wrap:anywhere;white-space:pre-line}.mine{align-self:flex-end;background:#e2eee6;border-color:#cde2d5;border-radius:16px 3px 16px 16px}.bubble p{margin:0}.bubble small{margin-top:9px;color:var(--muted);font-size:.76rem;display:block}.bubble ul{padding-left:20px}.bubble dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:.92rem}.bubble dt{color:var(--muted)}.bubble dd{margin:0}.fields{display:grid;gap:10px;min-width:min(58vw,330px);margin-top:10px}.fields label{display:grid;gap:4px;font-size:.85rem}.fields input,.fields select,textarea{min-width:0;padding:9px;border:1px solid #aec0b7;border-radius:6px;background:white;color:#18392e}.actions{display:flex;flex-wrap:wrap;gap:8px}.err{color:#963b30}footer{padding:12px clamp(16px,4vw,38px);background:#fff;border-top:1px solid var(--line)}#composer{display:flex;gap:8px}textarea{resize:none;flex:1}#notice{font-size:.8rem;color:var(--muted);min-height:1.2em;margin:3px 0 0}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #e3a13a;outline-offset:2px}
+@media(max-width:460px){.choices{grid-template-columns:1fr}#scroll{padding:16px}.bubble{max-width:98%}header{padding:12px 16px}}
+</style></head><body><main><header><div><strong>Citizen Assistant</strong><small>West Bengal Citizen App</small></div><span class="badge" id="mode">Connecting…</span></header>
+<div id="scroll"><section id="intro"><h1>How can I help you?</h1><p>Ask about your house, municipal services or a request.</p><div class="choices" id="choices"></div></section><section id="thread" role="log" aria-live="polite"></section></div>
+<footer><form id="composer"><textarea rows="1" id="question" maxlength="1500" aria-label="Your question" placeholder="Message Citizen Assistant…" required></textarea><button id="send" class="primary">Send</button></form><p id="notice" role="status"></p></footer></main>
+<script>
+const $ = id=>document.getElementById(id);
+const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};
+let token='',busy=false;
+const suggestions=['Show my House ID','How do I raise a complaint?','Raise a complaint','Where is my garbage van?','Find a public toilet','Submit a city idea'];
+function refresh(){ $('send').disabled=busy||!token; document.querySelectorAll('#choices button').forEach(b=>b.disabled=busy||!token); }
+function down(){requestAnimationFrame(()=>{$('scroll').scrollTop=$('scroll').scrollHeight})}
+function bubble(text,mine=false){const b=el('article');b.className='bubble'+(mine?' mine':'');b.append(el('p',text));$('thread').append(b);down();return b}
+async function api(path,method='GET',data){
+ const headers={};if(token)headers.Authorization='Bearer '+token;if(data)headers['Content-Type']='application/json';
+ const r=await fetch(path,{method,headers,body:data?JSON.stringify(data):undefined});const out=await r.json();
+ if(!r.ok){if(r.status===401){token='';refresh();$('notice').textContent='Session expired. Reopen the assistant.'}throw Error(typeof out.detail==='string'?out.detail:'The request could not be completed.')}return out;
+}
+function message(out){
+ const b=bubble(out.message);if(out.details){const dl=el('dl');for(const [k,v] of Object.entries(out.details))dl.append(el('dt',k),el('dd',v));b.append(dl)}
+ if(out.items?.length){const ul=el('ul');out.items.forEach(x=>ul.append(el('li',x)));b.append(ul)}
+ if(out.source)b.append(el('small',out.source));if(out.draft)showForm(b,out.draft);down();return b;
+}
+async function ask(text){if(busy||!token||!text.trim())return;busy=true;refresh();$('question').value='';bubble(text,true);$('notice').textContent='Looking that up…';
+ try{message(await api('/api/chat','POST',{message:text}));$('notice').textContent=''}catch(e){bubble(e.message);$('notice').textContent=''}finally{busy=false;refresh();$('question').focus()}}
+function button(label,fn){const b=el('button',label);b.type='button';b.onclick=fn;return b}
+function encoded(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(Error('Could not read this photo.'));reader.readAsDataURL(file)})}
+function showForm(b,d){
+ const form=el('form');form.className='fields';const inputs={};
+ for(const f of d.fields){const label=el('label',f.label+(f.required?'':' (optional)'));let i;
+ if(f.kind==='select'){i=el('select');i.add(new Option('Select…',''));f.options.forEach(o=>i.add(new Option(o.label,o.value)))}
+ else{i=el('input');i.type=f.kind;i.maxLength=1500;if(f.kind==='file')i.accept='image/jpeg';if(d.defaults[f.key])i.value=d.defaults[f.key]}
+ i.required=f.required;inputs[f.key]=i;label.append(i);form.append(label)}
+ const controls=el('div');controls.className='actions';const review=el('button','Review');review.className='primary';
+ const base='/api/drafts/'+encodeURIComponent(d.id), error=el('p');error.className='err';error.setAttribute('role','alert');
+ let locked=false;async function run(fn){if(locked)return;locked=true;try{error.textContent='';await fn()}catch(e){error.textContent=e.message}finally{locked=false;down()}}
+ const cancel=button('Cancel',()=>run(async()=>{message(await api(base,'DELETE'));form.remove();confirmation.remove()}));
+ controls.append(review,cancel);form.append(controls);b.append(form,error);const confirmation=el('div');b.append(confirmation);
+ form.onsubmit=e=>{e.preventDefault();run(async()=>{const fields={};for(const [k,i] of Object.entries(inputs)){
+ if(i.type==='file'){const f=i.files[0];if(!f||f.size>2097152)throw Error('Choose a JPEG of up to 2 MB.');fields[k]=await encoded(f)}else fields[k]=i.value}
+ const r=await api(base+'/review','POST',{fields});form.style.display='none';confirmation.replaceChildren(el('strong','Review your request'));
+ const dl=el('dl');for(const [k,v] of Object.entries(r.details))dl.append(el('dt',k),el('dd',v||'—'));confirmation.append(dl);
+ const ok=button('Confirm submission',()=>run(async()=>{message(await api(base+'/confirm','POST',{review_token:r.review_token}));confirmation.remove();form.remove()}));ok.className='primary';
+ const edit=button('Edit',()=>{if(!locked){confirmation.replaceChildren();form.style.display='grid'}});
+ const buttons=el('div');buttons.className='actions';buttons.append(ok,edit,button('Cancel',()=>cancel.click()));confirmation.append(buttons)})}
+}
+for(const s of suggestions)$('choices').append(button(s,()=>ask(s)));refresh();
+$('composer').onsubmit=e=>{e.preventDefault();ask($('question').value)};
+$('question').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();ask(e.target.value)}};
+(async()=>{try{const h=await api('/health');if(h.mode==='demo'){const s=await api('/api/demo','POST');token=s.token;$('mode').textContent='Demo · sample data';refresh()}else{$('mode').textContent='Citizen App';$('notice').textContent='Open the assistant through your signed-in Citizen App.'}}catch(e){$('notice').textContent=e.message;$('mode').textContent='Offline'}})();
+</script></body></html>

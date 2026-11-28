@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.env
+*.log
+
+# Local reference materials supplied by the Android team
+/Pasted Image.png
+/Pasted Image 2.png
+/West_Bengal_Citizen_API_Integration_Documentation.docx
+/WhatsApp Unknown 2026-11-28 at 1.37.37 PM.zip
