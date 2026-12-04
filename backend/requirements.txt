@@ -1,0 +1,11 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic>=2.8
+pydantic-settings>=2.4
+httpx>=0.27
+openai>=1.50
+qdrant-client>=1.12
+python-multipart>=0.0.9
+pytest>=8
+# Optional, only when MSSQL read access is authorised:
+# pyodbc>=5

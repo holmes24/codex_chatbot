@@ -1,10 +1,27 @@
-.venv/
+# Dependencies / builds
+node_modules/
+frontend/dist/
+backend/.venv/
 __pycache__/
-.env
+*.pyc
+.pytest_cache/
+
+# Local data and logs
+backend/data/
 *.log
 
-# Local reference materials supplied by the Android team
-/Pasted Image.png
-/Pasted Image 2.png
-/West_Bengal_Citizen_API_Integration_Documentation.docx
-/WhatsApp Unknown 2026-11-28 at 1.37.37 PM.zip
+# Secrets - never commit
+.env
+backend/.env
+
+# Source material kept out of the repo (contains personal data / internal documentation)
+*.zip
+West_Bengal_Citizen_API_Integration_Documentation.docx
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.tsbuildinfo
+/West_Bengal_Citizen_App_separate_keys.postman_collection.json
